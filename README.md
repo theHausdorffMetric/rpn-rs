@@ -23,6 +23,9 @@ This calculator uses postfix notation where operators come after their operands.
 ### Stack Operations
 - **Swap** (`swap`): Swaps the top two values on the stack
 - **Drop** (`drop`): Removes the top value from the stack
+- **Dup** (`dup`): Duplicates the top value on the stack
+- **Rot** (`rot`): Rotates the top three values: `[a, b, c]` → `[c, a, b]` (where c is top of stack)
+- **Nrot** (`nrot`): Uses the top value as count n, then rotates the next n values (top element moves to bottom)
 - **Sum** (`sum`): Adds all values on the stack and replaces them with the result
 
 ### Commands
@@ -70,6 +73,32 @@ Stack: [8]
 Stack: [16]
 > 1 -
 Stack: [15]
+```
+
+### Stack Rotation Examples
+
+Using `rot` (rotates top 3 elements):
+```
+> 1 2 3
+Stack: [1, 2, 3]
+> rot
+Stack: [3, 1, 2]
+```
+
+Using `nrot` (rotates n elements):
+```
+> 1 2 3 4
+Stack: [1, 2, 3, 4]
+> 4 nrot
+Stack: [4, 1, 2, 3]
+```
+
+With extra elements on stack:
+```
+> 7 1 2 3 4
+Stack: [7, 1, 2, 3, 4]
+> 4 nrot
+Stack: [7, 4, 1, 2, 3]
 ```
 
 ## Building

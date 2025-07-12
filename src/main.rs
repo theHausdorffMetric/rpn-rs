@@ -12,13 +12,15 @@ fn print_help() {
     println!("\nAvailable operators:");
     println!("  Basic arithmetic: +, -, *, /");
     println!("  Power operations: pow (or ^), sqrt, exp, ln");
-    println!("  Stack manipulation: swap, drop, sum");
-    println!("  Other commands: help (or ?), clear, exit");
+    println!("  Stack manipulation: swap, drop, dup, rot, nrot, sum");
+    println!("  Other commands: help (or ?), clear, exit (or quit)");
     println!("\nExamples:");
     println!("  5 3 +        → 8");
     println!("  10 2 /       → 5");
     println!("  2 3 pow      → 8");
     println!("  16 sqrt      → 4");
+    println!("  1 2 3 rot    → [3, 1, 2]");
+    println!("  1 2 3 4 4 nrot → [4, 1, 2, 3]");
     println!();
 }
 

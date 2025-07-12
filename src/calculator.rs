@@ -31,6 +31,9 @@ impl RpnCalculator {
             Operator::Power => self.binary_op(|a, b| a.powf(b)),
             Operator::Swap => self.swap(),
             Operator::Drop => self.drop(),
+            Operator::Dup => self.dup(),
+            Operator::Rot => self.rot(),
+            Operator::Nrot => self.nrot(),
             Operator::Exp => self.unary_op(|a| a.exp()),
             Operator::Ln => self.ln(),
             Operator::Sqrt => self.sqrt(),
@@ -175,6 +178,93 @@ impl RpnCalculator {
         let sum: f64 = self.stack.iter().sum();
         self.stack.clear();
         self.stack.push(sum);
+        Ok(())
+    }
+
+    fn dup(&mut self) -> CalculatorResult<()> {
+        if self.stack.is_empty() {
+            return Err(CalculatorError::InsufficientOperands {
+                operator: "dup",
+                required: 1,
+                found: 0,
+            });
+        }
+
+        let value = *self.stack.last().unwrap();
+        self.stack.push(value);
+        Ok(())
+    }
+
+    fn rot(&mut self) -> CalculatorResult<()> {
+        if self.stack.len() < 3 {
+            return Err(CalculatorError::InsufficientOperands {
+                operator: "rot",
+                required: 3,
+                found: self.stack.len(),
+            });
+        }
+
+        // Rotate: [..., a, b, c] -> [..., c, a, b] where c is top of stack
+        let c = self.stack.pop().unwrap();
+        let b = self.stack.pop().unwrap();
+        let a = self.stack.pop().unwrap();
+        self.stack.push(c);
+        self.stack.push(a);
+        self.stack.push(b);
+        Ok(())
+    }
+
+    fn nrot(&mut self) -> CalculatorResult<()> {
+        if self.stack.is_empty() {
+            return Err(CalculatorError::InsufficientOperands {
+                operator: "nrot",
+                required: 1,
+                found: 0,
+            });
+        }
+
+        let n = self.stack.pop().unwrap();
+        let n_int = n as usize;
+        
+        if n != n_int as f64 || n <= 0.0 {
+            self.stack.push(n);
+            return Err(CalculatorError::InvalidOperation(
+                "nrot requires a positive integer parameter",
+            ));
+        }
+
+        if self.stack.len() < n_int {
+            self.stack.push(n);
+            return Err(CalculatorError::InsufficientOperands {
+                operator: "nrot",
+                required: n_int,
+                found: self.stack.len() - 1,  // Don't count the parameter that was just pushed back
+            });
+        }
+
+        if n_int == 0 {
+            return Ok(());
+        }
+
+        // Extract n elements from the stack (in reverse order due to pop)
+        let mut elements = Vec::with_capacity(n_int);
+        for _ in 0..n_int {
+            elements.push(self.stack.pop().unwrap());
+        }
+
+        // elements now contains [top, ..., bottom] (reversed from stack order)
+        // For nrot, we want to rotate: move top element to bottom of the n elements
+        // Original stack: [..., a, b, c, d] with n=4
+        // After nrot: [..., d, a, b, c]
+        
+        // Push the old top element first (it becomes the bottom of the rotated group)
+        self.stack.push(elements[0]);
+        
+        // Then push the rest in reverse order
+        for i in (1..n_int).rev() {
+            self.stack.push(elements[i]);
+        }
+
         Ok(())
     }
 }
@@ -367,5 +457,153 @@ mod tests {
         ));
         // Stack should remain unchanged
         assert_eq!(calc.stack(), &[5.0, 3.0]);
+    }
+
+    #[test]
+    fn test_dup() {
+        let mut calc = RpnCalculator::new();
+        calc.push(5.0);
+        assert!(calc.apply_operator(Operator::Dup).is_ok());
+        assert_eq!(calc.stack(), &[5.0, 5.0]);
+    }
+
+    #[test]
+    fn test_dup_empty_stack() {
+        let mut calc = RpnCalculator::new();
+        assert!(matches!(
+            calc.apply_operator(Operator::Dup),
+            Err(CalculatorError::InsufficientOperands { .. })
+        ));
+    }
+
+    #[test]
+    fn test_rot() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        assert!(calc.apply_operator(Operator::Rot).is_ok());
+        assert_eq!(calc.stack(), &[3.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn test_rot_with_extra_elements() {
+        let mut calc = RpnCalculator::new();
+        calc.push(7.0);
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        assert!(calc.apply_operator(Operator::Rot).is_ok());
+        assert_eq!(calc.stack(), &[7.0, 3.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn test_rot_insufficient_operands() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        assert!(matches!(
+            calc.apply_operator(Operator::Rot),
+            Err(CalculatorError::InsufficientOperands { .. })
+        ));
+    }
+
+    #[test]
+    fn test_nrot_3_elements() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(3.0);
+        assert!(calc.apply_operator(Operator::Nrot).is_ok());
+        assert_eq!(calc.stack(), &[3.0, 1.0, 2.0]);
+    }
+
+    #[test]
+    fn test_nrot_4_elements() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(4.0);
+        calc.push(4.0);
+        assert!(calc.apply_operator(Operator::Nrot).is_ok());
+        assert_eq!(calc.stack(), &[4.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn test_nrot_with_extra_elements() {
+        let mut calc = RpnCalculator::new();
+        calc.push(7.0);
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(4.0);
+        calc.push(4.0);
+        assert!(calc.apply_operator(Operator::Nrot).is_ok());
+        assert_eq!(calc.stack(), &[7.0, 4.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn test_nrot_invalid_parameter() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(-1.0);
+        assert!(matches!(
+            calc.apply_operator(Operator::Nrot),
+            Err(CalculatorError::InvalidOperation(_))
+        ));
+        // Stack should be restored
+        assert_eq!(calc.stack(), &[1.0, 2.0, 3.0, -1.0]);
+    }
+
+    #[test]
+    fn test_nrot_non_integer_parameter() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(2.5);
+        assert!(matches!(
+            calc.apply_operator(Operator::Nrot),
+            Err(CalculatorError::InvalidOperation(_))
+        ));
+        assert_eq!(calc.stack(), &[1.0, 2.0, 3.0, 2.5]);
+    }
+
+    #[test]
+    fn test_nrot_insufficient_elements() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(5.0);
+        let result = calc.apply_operator(Operator::Nrot);
+        assert!(matches!(
+            result,
+            Err(CalculatorError::InsufficientOperands { .. })
+        ));
+        // Stack should be restored
+        assert_eq!(calc.stack(), &[1.0, 2.0, 5.0]);
+    }
+
+    #[test]
+    fn test_nrot_exact_boundary() {
+        let mut calc = RpnCalculator::new();
+        calc.push(1.0);
+        calc.push(2.0);
+        calc.push(3.0);
+        calc.push(4.0); // Trying to rotate 4 elements when we only have 3 + parameter
+        match calc.apply_operator(Operator::Nrot) {
+            Err(CalculatorError::InsufficientOperands { required, found, .. }) => {
+                // Should show required 4 (elements to rotate), found 3 (available elements)
+                assert_eq!(required, 4);
+                assert_eq!(found, 3);
+            }
+            _ => panic!("Expected InsufficientOperands error"),
+        }
+        // Stack should be restored
+        assert_eq!(calc.stack(), &[1.0, 2.0, 3.0, 4.0]);
     }
 }
