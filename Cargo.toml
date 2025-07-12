@@ -2,5 +2,10 @@
 name = "rpn"
 version = "0.1.0"
 edition = "2024"
+authors = ["Daniel A. Probst"]
+license = "GPL-3.0-or-later"
+description = "A command-line Reverse Polish Notation (RPN) calculator"
+repository = "https://git.sr.ht/~danprobst/rpn"
+readme = "README.md"
 
 [dependencies]
