@@ -1,27 +1,27 @@
-use crate::error::CalculatorResult;
-use crate::operator::Operator;
-use std::str::FromStr;
+//! Splitting a line into tokens.
 
-#[derive(Debug, Clone)]
-pub enum Token {
-    Number(f64),
-    Operator(Operator),
+use crate::error::{Error, Result};
+use crate::number::{self, Number};
+
+/// One whitespace-separated piece of a line.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Token<'a> {
+    Number(Number),
+    /// A word or a variable name; looked up by the interpreter.
+    Word(&'a str),
 }
 
-impl FromStr for Token {
-    type Err = crate::error::CalculatorError;
+pub(crate) fn tokens(line: &str) -> impl Iterator<Item = Result<Token<'_>>> {
+    line.split_whitespace().map(classify)
+}
 
-    fn from_str(s: &str) -> CalculatorResult<Self> {
-        // Try to parse as operator first
-        if let Ok(op) = s.parse::<Operator>() {
-            return Ok(Token::Operator(op));
-        }
-
-        // Try to parse as number
-        match s.parse::<f64>() {
-            Ok(num) => Ok(Token::Number(num)),
-            Err(_) => Err(crate::error::CalculatorError::InvalidNumber(s.to_string())),
-        }
+fn classify(s: &str) -> Result<Token<'_>> {
+    if number::is_literal(s) {
+        Number::parse(s)
+            .map(Token::Number)
+            .ok_or_else(|| Error::InvalidNumber(s.to_string()))
+    } else {
+        Ok(Token::Word(s))
     }
 }
 
@@ -30,41 +30,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_number() {
-        assert!(matches!(
-            "42".parse::<Token>().unwrap(),
-            Token::Number(42.0)
-        ));
-        assert!(
-            matches!("2.71".parse::<Token>().unwrap(), Token::Number(x) if (x - 2.71).abs() < 1e-10)
+    fn numbers_and_words() {
+        let t: Vec<_> = tokens(" 1  -2.5 + sqrt -").collect::<Result<_>>().unwrap();
+        assert_eq!(
+            t,
+            [
+                Token::Number(Number::from(1)),
+                Token::Number(Number::parse("-2.5").unwrap()),
+                Token::Word("+"),
+                Token::Word("sqrt"),
+                Token::Word("-"),
+            ]
         );
-        assert!(matches!(
-            "-5.5".parse::<Token>().unwrap(),
-            Token::Number(-5.5)
-        ));
     }
 
     #[test]
-    fn test_parse_operator() {
-        assert!(matches!(
-            "+".parse::<Token>().unwrap(),
-            Token::Operator(Operator::Add)
-        ));
-        assert!(matches!(
-            "sqrt".parse::<Token>().unwrap(),
-            Token::Operator(Operator::Sqrt)
-        ));
-        assert!(matches!(
-            "^".parse::<Token>().unwrap(),
-            Token::Operator(Operator::Power)
-        ));
-    }
-
-    #[test]
-    fn test_parse_invalid() {
-        assert!(matches!(
-            "abc".parse::<Token>(),
-            Err(crate::error::CalculatorError::InvalidNumber(_))
-        ));
+    fn not_numbers_are_words() {
+        let t: Vec<_> = tokens("nan inf foo").collect::<Result<_>>().unwrap();
+        assert_eq!(
+            t,
+            [Token::Word("nan"), Token::Word("inf"), Token::Word("foo")]
+        );
     }
 }

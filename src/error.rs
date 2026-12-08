@@ -1,51 +1,83 @@
+//! Errors reported by the calculator.
+
 use std::fmt;
 
-#[derive(Debug, Clone)]
-pub enum CalculatorError {
-    InsufficientOperands {
-        operator: &'static str,
-        required: usize,
-        found: usize,
-    },
+/// A failed arithmetic operation, without the word that caused it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MathError {
+    /// Division by zero, including `0` raised to a negative power.
     DivisionByZero,
-    InvalidNumber(String),
-    InvalidOperator(String),
-    InvalidOperation(&'static str),
-    HelpRequested,
+    /// The argument is outside the function's domain, e.g. `-1 sqrt`.
+    Domain(&'static str),
+    /// The result is too large to represent.
+    Overflow,
+    /// The result is too small to represent.
+    Underflow,
 }
 
-impl fmt::Display for CalculatorError {
+impl fmt::Display for MathError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CalculatorError::InsufficientOperands {
-                operator,
-                required,
-                found,
-            } => {
-                write!(
-                    f,
-                    "Not enough operands for {operator}: required {required}, found {found}"
-                )
-            }
-            CalculatorError::DivisionByZero => {
-                write!(f, "Division by zero")
-            }
-            CalculatorError::InvalidNumber(token) => {
-                write!(f, "Invalid number: {token}")
-            }
-            CalculatorError::InvalidOperator(token) => {
-                write!(f, "Invalid operator: {token}")
-            }
-            CalculatorError::InvalidOperation(msg) => {
-                write!(f, "Invalid operation: {msg}")
-            }
-            CalculatorError::HelpRequested => {
-                write!(f, "Help requested")
-            }
+            MathError::DivisionByZero => f.write_str("division by zero"),
+            MathError::Domain(what) => write!(f, "{what}"),
+            MathError::Overflow => f.write_str("result too large"),
+            MathError::Underflow => f.write_str("result too small"),
         }
     }
 }
 
-impl std::error::Error for CalculatorError {}
+impl std::error::Error for MathError {}
 
-pub type CalculatorResult<T> = Result<T, CalculatorError>;
+/// Why a line was rejected. A rejected line leaves the calculator unchanged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Error {
+    /// A token that is neither a number, a known word nor a variable.
+    UnknownWord(String),
+    /// A token that looks like a number but cannot be read as one.
+    InvalidNumber(String),
+    /// A word needs more items than the stack holds.
+    StackUnderflow {
+        word: &'static str,
+        required: usize,
+        found: usize,
+    },
+    /// A word's argument has the wrong kind of value, e.g. `2.5 roll`.
+    InvalidArgument {
+        word: &'static str,
+        reason: &'static str,
+    },
+    /// An arithmetic operation failed.
+    Math {
+        word: &'static str,
+        error: MathError,
+    },
+    /// `undo` with no earlier line left to return to.
+    NothingToUndo,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::UnknownWord(w) => write!(f, "unknown word: {w}"),
+            Error::InvalidNumber(t) => write!(f, "invalid number: {t}"),
+            Error::StackUnderflow {
+                word,
+                required,
+                found,
+            } => {
+                let items = if *required == 1 { "item" } else { "items" };
+                write!(f, "{word}: needs {required} {items}, stack has {found}")
+            }
+            Error::InvalidArgument { word, reason } => write!(f, "{word}: {reason}"),
+            Error::Math { word, error } => write!(f, "{word}: {error}"),
+            Error::NothingToUndo => f.write_str("undo: nothing to undo"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Result alias for calculator operations.
+pub type Result<T> = std::result::Result<T, Error>;

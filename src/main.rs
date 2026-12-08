@@ -1,91 +1,120 @@
-use rpn::{CalculatorError, RpnCalculator, Token};
-use std::io::{self, Write};
+use rpn::{Calculator, Number};
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::process::ExitCode;
 
-fn main() {
-    if let Err(e) = run() {
-        eprintln!("Error: {e}");
-        std::process::exit(1);
+const USAGE: &str = "\
+Usage: rpn                 interactive calculator
+       rpn EXPRESSION...   evaluate the arguments as one line, print the stack
+       ... | rpn           evaluate each input line, print the final stack
+
+Quote words the shell would expand: rpn '2 3 *'
+
+Options:
+  -h, --help     print this help and the list of words
+  -V, --version  print the version
+";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("-h" | "--help") => {
+            print!("{USAGE}\n{}", rpn::help_text());
+            ExitCode::SUCCESS
+        }
+        Some("-V" | "--version") => {
+            println!("rpn {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Some(_) => one_shot(&args.join(" ")),
+        None if io::stdin().is_terminal() => report(repl()),
+        None => report(batch()),
     }
 }
 
-fn print_help() {
-    println!("\nAvailable operators:");
-    println!("  Basic arithmetic: +, -, *, /");
-    println!("  Power operations: pow (or ^), sqrt, exp, ln");
-    println!("  Stack manipulation: swap, drop, dup, rot, nrot, sum");
-    println!("  Other commands: help (or ?), clear, exit (or quit)");
-    println!("\nExamples:");
-    println!("  5 3 +        → 8");
-    println!("  10 2 /       → 5");
-    println!("  2 3 pow      → 8");
-    println!("  16 sqrt      → 4");
-    println!("  1 2 3 rot    → [3, 1, 2]");
-    println!("  1 2 3 4 4 nrot → [4, 1, 2, 3]");
-    println!();
+fn report(result: io::Result<ExitCode>) -> ExitCode {
+    result.unwrap_or_else(|e| {
+        eprintln!("rpn: {e}");
+        ExitCode::FAILURE
+    })
 }
 
-fn run() -> io::Result<()> {
-    let mut calculator = RpnCalculator::new();
+/// `rpn 1 2 +`: one line from the arguments.
+fn one_shot(line: &str) -> ExitCode {
+    let mut calc = Calculator::new();
+    match calc.eval_line(line) {
+        Ok(outcome) => {
+            if outcome.help {
+                print!("{}", rpn::help_text());
+            }
+            print_plain(calc.stack());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("rpn: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
 
-    println!("RPN Calculator");
-    print_help();
+/// Piped input: every line in turn, errors to stderr, final stack to stdout.
+fn batch() -> io::Result<ExitCode> {
+    let mut calc = Calculator::new();
+    let mut status = ExitCode::SUCCESS;
+    for (number, line) in io::stdin().lock().lines().enumerate() {
+        match calc.eval_line(&line?) {
+            Ok(outcome) if outcome.exit => break,
+            Ok(_) => {}
+            Err(e) => {
+                eprintln!("rpn: line {}: {e}", number + 1);
+                status = ExitCode::FAILURE;
+            }
+        }
+    }
+    print_plain(calc.stack());
+    Ok(status)
+}
 
+fn repl() -> io::Result<ExitCode> {
+    let mut calc = Calculator::new();
+    let stdin = io::stdin();
+    println!(
+        "rpn {}: type help for the list of words, exit or Ctrl-D to leave",
+        env!("CARGO_PKG_VERSION")
+    );
     loop {
         print!("> ");
         io::stdout().flush()?;
-
-        let mut input = String::new();
-        if io::stdin().read_line(&mut input)? == 0 {
+        let mut line = String::new();
+        if stdin.read_line(&mut line)? == 0 {
             println!();
-            break;
+            return Ok(ExitCode::SUCCESS);
         }
-        let input = input.trim();
-
-        if input.eq_ignore_ascii_case("exit") || input.eq_ignore_ascii_case("quit") {
-            println!("Goodbye!");
-            break;
-        }
-
-        if input.eq_ignore_ascii_case("clear") {
-            calculator.clear();
-            println!("Stack cleared");
-            continue;
-        }
-
-        if input.is_empty() {
-            continue;
-        }
-
-        for token_str in input.split_whitespace() {
-            match token_str.parse::<Token>() {
-                Ok(Token::Number(num)) => {
-                    calculator.push(num);
+        match calc.eval_line(&line) {
+            Ok(outcome) => {
+                if outcome.help {
+                    print!("{}", rpn::help_text());
                 }
-                Ok(Token::Operator(op)) => match calculator.apply_operator(op) {
-                    Err(CalculatorError::HelpRequested) => {
-                        print_help();
-                        continue;
-                    }
-                    Err(e) => {
-                        eprintln!("Error: {e}");
-                    }
-                    Ok(()) => {}
-                },
-                Err(e) => {
-                    eprintln!("Error: {e}");
+                if outcome.exit {
+                    return Ok(ExitCode::SUCCESS);
                 }
             }
+            Err(e) => eprintln!("Error: {e}"),
         }
-
-        print!("Stack: [");
-        for (i, &value) in calculator.stack().iter().enumerate() {
-            if i > 0 {
-                print!(", ");
-            }
-            print!("{value}");
-        }
-        println!("]")
+        print_levels(calc.stack());
     }
+}
 
-    Ok(())
+/// One item per line, bottom first, for scripts.
+fn print_plain(stack: &[Number]) {
+    for x in stack {
+        println!("{x}");
+    }
+}
+
+/// Numbered levels, top item last as level 1, as on HP calculators.
+fn print_levels(stack: &[Number]) {
+    let width = stack.len().to_string().len();
+    for (i, x) in stack.iter().enumerate() {
+        println!("{:>width$}: {x}", stack.len() - i);
+    }
 }
