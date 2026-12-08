@@ -6,6 +6,8 @@ All notable changes to this crate are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
 ### Added
 
 - Line editing in the interactive mode (rustyline): cursor movement, Up/Down
@@ -60,5 +62,6 @@ history.
   powers of negative numbers are errors; no non-finite value reaches the stack.
 - Stack underflow errors name the word that failed.
 
-[Unreleased]: https://github.com/theHausdorffMetric/rpn-rs/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/theHausdorffMetric/rpn-rs/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/theHausdorffMetric/rpn-rs/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/theHausdorffMetric/rpn-rs/releases/tag/v0.1.0
