@@ -1,118 +1,143 @@
-# RPN Calculator
+# rpn-rs
 
-A command-line Reverse Polish Notation (RPN) calculator written in Rust.
+A command-line Reverse Polish Notation calculator with exact fractions and
+arbitrary-precision decimals. The command is `rpn`.
 
-## Overview
+```
+$ rpn '0.1 0.2 +'
+0.3
+$ rpn '1 3 / 1 6 / +'
+0.5
+$ rpn '2 sqrt'
+1.4142135623730950488016887242096980785696718753769
+```
 
-This calculator uses postfix notation where operators come after their operands. For example, to calculate 5 + 3, you would enter `5 3 +`.
+## Install
 
-## Features
-
-### Arithmetic Operations
-- **Addition** (`+`): Adds two numbers
-- **Subtraction** (`-`): Subtracts the second number from the first
-- **Multiplication** (`*`): Multiplies two numbers
-- **Division** (`/`): Divides the first number by the second
-- **Power** (`pow` or `^`): Raises the first number to the power of the second
-
-### Mathematical Functions
-- **Square Root** (`sqrt`): Calculates the square root of a number
-- **Exponential** (`exp`): Calculates e^x
-- **Natural Logarithm** (`ln`): Calculates the natural logarithm
-
-### Stack Operations
-- **Swap** (`swap`): Swaps the top two values on the stack
-- **Drop** (`drop`): Removes the top value from the stack
-- **Dup** (`dup`): Duplicates the top value on the stack
-- **Rot** (`rot`): Rotates the top three values: `[a, b, c]` → `[c, a, b]` (where c is top of stack)
-- **Nrot** (`nrot`): Uses the top value as count n, then rotates the next n values (top element moves to bottom)
-- **Sum** (`sum`): Adds all values on the stack and replaces them with the result
-
-### Commands
-- **Help** (`help` or `?`): Displays available operators
-- **Clear** (`clear`): Clears the entire stack
-- **Exit** (`exit` or `quit`): Exits the calculator
+```bash
+cargo install rpn-rs
+```
 
 ## Usage
 
-Run the calculator:
-```bash
-cargo run
+```
+rpn                 interactive calculator
+rpn EXPRESSION...   evaluate the arguments as one line, print the stack
+... | rpn           evaluate each input line, print the final stack
 ```
 
-### Examples
+Quote words the shell would expand, such as `*`: `rpn '2 3 *'`.
 
-```
-> 5 3 +
-Stack: [8]
+Numbers and words are separated by spaces. Words come after the numbers
+they act on: `5 3 +` is 8, `5 3 + 2 *` is 16. A line runs as a whole: if any
+word on it fails, the error is shown and the stack, the variables and the
+precision stay as they were.
 
-> 10 2 /
-Stack: [8, 5]
+In interactive mode the stack is shown after every line, as numbered levels
+with the top item as level 1:
 
-> 2 3 pow
-Stack: [8, 5, 8]
-
-> sum
-Stack: [21]
-
-> 16 sqrt
-Stack: [21, 4]
-
-> clear
-Stack cleared
-Stack: []
-```
-
-### Complex Calculations
-
-Calculate (5 + 3) × 2 - 1:
-```
-> 5 3 +
-Stack: [8]
-> 2 *
-Stack: [16]
-> 1 -
-Stack: [15]
-```
-
-### Stack Rotation Examples
-
-Using `rot` (rotates top 3 elements):
 ```
 > 1 2 3
-Stack: [1, 2, 3]
+3: 1
+2: 2
+1: 3
 > rot
-Stack: [3, 1, 2]
+3: 2
+2: 3
+1: 1
 ```
 
-Using `nrot` (rotates n elements):
+With piped input, `rpn` prints the final stack, one item per line, bottom
+first. Errors go to standard error with their line number, and the exit
+status is 1 if any line failed.
+
+## Numbers
+
+Numbers are **exact** as long as possible. Every literal, including `0.1`,
+is an exact fraction, and `+ - * /` and integer powers keep it exact:
+
 ```
-> 1 2 3 4
-Stack: [1, 2, 3, 4]
-> 4 nrot
-Stack: [4, 1, 2, 3]
+> 1 3 /
+1: 1/3
+> 3 *
+1: 1
 ```
 
-With extra elements on stack:
+Exact values print as integers or decimals when they have a finite decimal
+expansion, and as fractions (`1/3`) otherwise.
+
+`sqrt`, `exp`, `ln` and fractional powers give **approximate** values with 50
+significant digits. `n prec` changes that (1 to 1000), and `approx` turns the
+top item into an approximate value. Once an operand is approximate, so is
+the result. `sqrt` of a perfect square such as `4 9 /` stays exact (`2/3`).
+
+Literals may use an exponent (`1.5e-3`). Very large and very small values are
+shown in scientific notation. Exact values that would grow beyond about 1,230
+digits become approximate, so `9 9 9 pow pow` answers at once.
+
+Division by zero, roots and logarithms of negative numbers, and results too
+large to represent are errors. `nan` and `inf` are not numbers.
+
+## Words
+
+Words are case-insensitive. `help` lists them all.
+
+| Word | Stack effect | Action |
+|---|---|---|
+| `+` `-` `*` `/` | `a b -- r` | arithmetic |
+| `pow`, `^` | `a b -- a^b` | power |
+| `sum` | `x1 .. xn -- sum` | add up the whole stack |
+| `sqrt` `exp` `ln` | `x -- r` | square root, exponential, natural logarithm |
+| `dup` | `a -- a a` | duplicate the top item |
+| `drop` | `a --` | remove the top item |
+| `swap` | `a b -- b a` | exchange the top two items |
+| `rot` | `a b c -- b c a` | move the third item to the top (as in Forth) |
+| `-rot` | `a b c -- c a b` | move the top item to third place |
+| `roll` | `x1 .. xn n -- x2 .. xn x1` | move the n-th item to the top |
+| `rolld` | `x1 .. xn n -- xn x1 .. xn-1` | move the top item down to the n-th place |
+| `clear` | `x1 .. xn --` | empty the stack |
+| `approx` | `x -- x` | make the top item approximate |
+| `prec` | `n --` | set the digits of approximate results |
+| `vars` | | list the variables |
+| `undo` | | return to the state before the previous line |
+| `help`, `?` | | show the list of words |
+| `exit`, `quit` | | leave the calculator |
+
+`roll` and `rolld` count as HP calculators do: `n` is the number of items
+involved, so `3 roll` is `rot`, `2 roll` is `swap` and `3 rolld` is `-rot`.
+
 ```
-> 7 1 2 3 4
-Stack: [7, 1, 2, 3, 4]
-> 4 nrot
-Stack: [7, 4, 1, 2, 3]
+> 1 2 3 4 4 roll
+4: 2
+3: 3
+2: 4
+1: 1
 ```
+
+## Variables
+
+`=x` moves the top item into the variable `x`; a bare `x` pushes its value
+again. Names start with a letter or `_` and continue with letters, digits or
+`_`; they are case-sensitive and cannot be the name of a word.
+
+```
+> 2 sqrt =r
+> r r *
+1: 2
+```
+
+## Library
+
+The calculator is also a library: `rpn_rs::Calculator::eval_line` evaluates
+a line without any I/O. See the [API documentation](https://docs.rs/rpn-rs).
 
 ## Building
 
 ```bash
 cargo build --release
-```
-
-## Testing
-
-```bash
-cargo test
+just gate   # fmt, clippy, tests, docs, cargo audit, publish dry run
 ```
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0 - see the LICENSE file for details.
+GPL-3.0-or-later; see [LICENSE](LICENSE).

@@ -72,7 +72,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rpn"
+name = "rpn-rs"
 version = "0.1.0"
 dependencies = [
  "dashu-float",

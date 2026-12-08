@@ -1,4 +1,4 @@
-use rpn::{Calculator, Number, Outcome};
+use rpn_rs::{Calculator, Number, Outcome};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
@@ -18,7 +18,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("-h" | "--help") => {
-            print!("{USAGE}\n{}", rpn::help_text());
+            print!("{USAGE}\n{}", rpn_rs::help_text());
             ExitCode::SUCCESS
         }
         Some("-V" | "--version") => {
@@ -107,7 +107,7 @@ fn repl() -> io::Result<ExitCode> {
 /// Prints what a line asked for with `help` or `vars`.
 fn show(calc: &Calculator, outcome: Outcome) {
     if outcome.help {
-        print!("{}", rpn::help_text());
+        print!("{}", rpn_rs::help_text());
     }
     if outcome.variables {
         let mut any = false;

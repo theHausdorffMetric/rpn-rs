@@ -1,4 +1,4 @@
-use rpn::{Calculator, Error, MathError};
+use rpn_rs::{Calculator, Error, MathError};
 
 /// Evaluates `line` on a fresh calculator and returns the stack as text.
 fn eval(line: &str) -> Vec<String> {
