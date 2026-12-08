@@ -35,7 +35,10 @@ fn run() -> io::Result<()> {
         io::stdout().flush()?;
 
         let mut input = String::new();
-        io::stdin().read_line(&mut input)?;
+        if io::stdin().read_line(&mut input)? == 0 {
+            println!();
+            break;
+        }
         let input = input.trim();
 
         if input.eq_ignore_ascii_case("exit") || input.eq_ignore_ascii_case("quit") {
@@ -58,18 +61,16 @@ fn run() -> io::Result<()> {
                 Ok(Token::Number(num)) => {
                     calculator.push(num);
                 }
-                Ok(Token::Operator(op)) => {
-                    match calculator.apply_operator(op) {
-                        Err(CalculatorError::HelpRequested) => {
-                            print_help();
-                            continue;
-                        }
-                        Err(e) => {
-                            eprintln!("Error: {e}");
-                        }
-                        Ok(()) => {}
+                Ok(Token::Operator(op)) => match calculator.apply_operator(op) {
+                    Err(CalculatorError::HelpRequested) => {
+                        print_help();
+                        continue;
                     }
-                }
+                    Err(e) => {
+                        eprintln!("Error: {e}");
+                    }
+                    Ok(()) => {}
+                },
                 Err(e) => {
                     eprintln!("Error: {e}");
                 }

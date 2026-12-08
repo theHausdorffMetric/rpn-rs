@@ -24,7 +24,7 @@ pub enum Operator {
 
     // Stack-wide operators
     Sum,
-    
+
     // Special operators
     Help,
 }

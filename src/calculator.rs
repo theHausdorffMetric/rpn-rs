@@ -225,7 +225,7 @@ impl RpnCalculator {
 
         let n = self.stack.pop().unwrap();
         let n_int = n as usize;
-        
+
         if n != n_int as f64 || n <= 0.0 {
             self.stack.push(n);
             return Err(CalculatorError::InvalidOperation(
@@ -238,7 +238,7 @@ impl RpnCalculator {
             return Err(CalculatorError::InsufficientOperands {
                 operator: "nrot",
                 required: n_int,
-                found: self.stack.len() - 1,  // Don't count the parameter that was just pushed back
+                found: self.stack.len() - 1, // Don't count the parameter that was just pushed back
             });
         }
 
@@ -256,10 +256,10 @@ impl RpnCalculator {
         // For nrot, we want to rotate: move top element to bottom of the n elements
         // Original stack: [..., a, b, c, d] with n=4
         // After nrot: [..., d, a, b, c]
-        
+
         // Push the old top element first (it becomes the bottom of the rotated group)
         self.stack.push(elements[0]);
-        
+
         // Then push the rest in reverse order
         for i in (1..n_int).rev() {
             self.stack.push(elements[i]);
@@ -596,7 +596,9 @@ mod tests {
         calc.push(3.0);
         calc.push(4.0); // Trying to rotate 4 elements when we only have 3 + parameter
         match calc.apply_operator(Operator::Nrot) {
-            Err(CalculatorError::InsufficientOperands { required, found, .. }) => {
+            Err(CalculatorError::InsufficientOperands {
+                required, found, ..
+            }) => {
                 // Should show required 4 (elements to rotate), found 3 (available elements)
                 assert_eq!(required, 4);
                 assert_eq!(found, 3);

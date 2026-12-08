@@ -36,7 +36,7 @@ mod tests {
             Token::Number(42.0)
         ));
         assert!(
-            matches!("3.14159".parse::<Token>().unwrap(), Token::Number(x) if (x - 3.14159).abs() < 1e-10)
+            matches!("2.71".parse::<Token>().unwrap(), Token::Number(x) if (x - 2.71).abs() < 1e-10)
         );
         assert!(matches!(
             "-5.5".parse::<Token>().unwrap(),
