@@ -24,6 +24,7 @@ pub(crate) enum Action {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Control {
     Help,
+    Variables,
     Undo,
     Exit,
 }
@@ -302,6 +303,15 @@ pub(crate) static WORDS: &[Word] = &[
         action: Action::Control(Control::Undo),
     },
     Word {
+        name: "vars",
+        aliases: &[],
+        group: Group::Session,
+        arity: 0,
+        effect: "",
+        help: "list the variables",
+        action: Action::Control(Control::Variables),
+    },
+    Word {
         name: "help",
         aliases: &["?"],
         group: Group::Session,
@@ -386,6 +396,7 @@ pub fn help_text() -> String {
     out.push_str(
         "\nNumbers and words are separated by spaces; a line runs as a whole or,\n\
          on any error, not at all. Example: 5 3 + 2 *  gives 16.\n\
+         \nVariables: =x moves the top item into x; x alone pushes its value again.\n\
          \nNumbers are exact fractions as long as possible (1 3 / gives 1/3, 0.1 0.2 +\n\
          gives 0.3). sqrt, exp, ln and fractional powers give approximate values with\n\
          the precision set by prec; an approximate operand makes the result approximate.\n",

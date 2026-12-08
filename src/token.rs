@@ -9,6 +9,8 @@ pub(crate) enum Token<'a> {
     Number(Number),
     /// A word or a variable name; looked up by the interpreter.
     Word(&'a str),
+    /// `=name`: store the top item in a variable.
+    Store(&'a str),
 }
 
 pub(crate) fn tokens(line: &str) -> impl Iterator<Item = Result<Token<'_>>> {
@@ -16,7 +18,9 @@ pub(crate) fn tokens(line: &str) -> impl Iterator<Item = Result<Token<'_>>> {
 }
 
 fn classify(s: &str) -> Result<Token<'_>> {
-    if number::is_literal(s) {
+    if let Some(name) = s.strip_prefix('=') {
+        Ok(Token::Store(name))
+    } else if number::is_literal(s) {
         Number::parse(s)
             .map(Token::Number)
             .ok_or_else(|| Error::InvalidNumber(s.to_string()))
@@ -42,6 +46,12 @@ mod tests {
                 Token::Word("-"),
             ]
         );
+    }
+
+    #[test]
+    fn store() {
+        let t: Vec<_> = tokens("=x =").collect::<Result<_>>().unwrap();
+        assert_eq!(t, [Token::Store("x"), Token::Store("")]);
     }
 
     #[test]

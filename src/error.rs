@@ -55,6 +55,10 @@ pub enum Error {
     },
     /// `undo` with no earlier line left to return to.
     NothingToUndo,
+    /// `=name` where `name` is not a valid variable name.
+    InvalidName(String),
+    /// `=name` where `name` is a word of the dictionary.
+    ReservedName(String),
 }
 
 impl fmt::Display for Error {
@@ -73,6 +77,11 @@ impl fmt::Display for Error {
             Error::InvalidArgument { word, reason } => write!(f, "{word}: {reason}"),
             Error::Math { word, error } => write!(f, "{word}: {error}"),
             Error::NothingToUndo => f.write_str("undo: nothing to undo"),
+            Error::InvalidName(t) => write!(
+                f,
+                "invalid variable name: {t} (use a letter or _, then letters, digits or _)"
+            ),
+            Error::ReservedName(n) => write!(f, "cannot store into {n}: it is a word"),
         }
     }
 }

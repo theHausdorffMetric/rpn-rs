@@ -88,3 +88,11 @@ fn help_and_version() {
     let o = rpn(&["--version"], "");
     assert_eq!(stdout(&o), format!("rpn {}\n", env!("CARGO_PKG_VERSION")));
 }
+
+#[test]
+fn vars_lists_variables() {
+    let o = rpn(&["3 =x 4 =y vars"], "");
+    assert_eq!(stdout(&o), "x = 3\ny = 4\n");
+    let o = rpn(&["vars"], "");
+    assert_eq!(stdout(&o), "(no variables)\n");
+}

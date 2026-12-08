@@ -306,3 +306,58 @@ fn huge_values() {
     assert!(r[0].starts_with("4.28124773175747048036987115930563521339055482241"));
     assert!(r[0].ends_with("e369693099"));
 }
+
+#[test]
+fn variables_store_and_recall() {
+    let mut calc = Calculator::new();
+    calc.eval_line("2 sqrt =r 1 2").unwrap();
+    assert_eq!(shown(&calc), ["1", "2"]);
+    calc.eval_line("clear r r *").unwrap();
+    assert_eq!(shown(&calc), ["2"]);
+    calc.eval_line("=two_2 two_2 two_2 +").unwrap();
+    assert_eq!(shown(&calc), ["4"]);
+    let vars: Vec<_> = calc.variables().map(|(k, v)| format!("{k}={v}")).collect();
+    assert_eq!(
+        vars,
+        [
+            "r=1.4142135623730950488016887242096980785696718753769",
+            "two_2=2"
+        ]
+    );
+    // Overwrite; names are case-sensitive.
+    calc.eval_line("7 =r 8 =R r R").unwrap();
+    assert_eq!(shown(&calc), ["4", "7", "8"]);
+}
+
+#[test]
+fn variable_errors() {
+    assert_eq!(err("x"), Error::UnknownWord("x".into()));
+    assert_eq!(err("1 =sqrt"), Error::ReservedName("sqrt".into()));
+    assert_eq!(err("1 =SQRT"), Error::ReservedName("SQRT".into()));
+    assert_eq!(err("1 =quit"), Error::ReservedName("quit".into()));
+    assert_eq!(err("1 ="), Error::InvalidName("=".into()));
+    assert_eq!(err("1 =2x"), Error::InvalidName("=2x".into()));
+    assert_eq!(err("1 =a-b"), Error::InvalidName("=a-b".into()));
+    assert!(matches!(err("=x"), Error::StackUnderflow { word: "=", .. }));
+}
+
+#[test]
+fn variables_are_part_of_the_transaction() {
+    let mut calc = Calculator::new();
+    calc.eval_line("1 =x").unwrap();
+    assert!(calc.eval_line("2 =x 1 0 /").is_err());
+    calc.eval_line("x").unwrap();
+    assert_eq!(shown(&calc), ["1"]);
+    calc.eval_line("5 =x").unwrap();
+    calc.eval_line("undo").unwrap();
+    calc.eval_line("clear x").unwrap();
+    assert_eq!(shown(&calc), ["1"]);
+}
+
+#[test]
+fn vars_word_sets_the_outcome() {
+    let mut calc = Calculator::new();
+    let outcome = calc.eval_line("1 =a vars").unwrap();
+    assert!(outcome.variables);
+    assert!(!outcome.help);
+}

@@ -1,4 +1,4 @@
-use rpn::{Calculator, Number};
+use rpn::{Calculator, Number, Outcome};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
@@ -43,9 +43,7 @@ fn one_shot(line: &str) -> ExitCode {
     let mut calc = Calculator::new();
     match calc.eval_line(line) {
         Ok(outcome) => {
-            if outcome.help {
-                print!("{}", rpn::help_text());
-            }
+            show(&calc, outcome);
             print_plain(calc.stack());
             ExitCode::SUCCESS
         }
@@ -62,8 +60,12 @@ fn batch() -> io::Result<ExitCode> {
     let mut status = ExitCode::SUCCESS;
     for (number, line) in io::stdin().lock().lines().enumerate() {
         match calc.eval_line(&line?) {
-            Ok(outcome) if outcome.exit => break,
-            Ok(_) => {}
+            Ok(outcome) => {
+                show(&calc, outcome);
+                if outcome.exit {
+                    break;
+                }
+            }
             Err(e) => {
                 eprintln!("rpn: line {}: {e}", number + 1);
                 status = ExitCode::FAILURE;
@@ -91,9 +93,7 @@ fn repl() -> io::Result<ExitCode> {
         }
         match calc.eval_line(&line) {
             Ok(outcome) => {
-                if outcome.help {
-                    print!("{}", rpn::help_text());
-                }
+                show(&calc, outcome);
                 if outcome.exit {
                     return Ok(ExitCode::SUCCESS);
                 }
@@ -101,6 +101,23 @@ fn repl() -> io::Result<ExitCode> {
             Err(e) => eprintln!("Error: {e}"),
         }
         print_levels(calc.stack());
+    }
+}
+
+/// Prints what a line asked for with `help` or `vars`.
+fn show(calc: &Calculator, outcome: Outcome) {
+    if outcome.help {
+        print!("{}", rpn::help_text());
+    }
+    if outcome.variables {
+        let mut any = false;
+        for (name, value) in calc.variables() {
+            println!("{name} = {value}");
+            any = true;
+        }
+        if !any {
+            println!("(no variables)");
+        }
     }
 }
 
