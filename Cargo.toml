@@ -15,8 +15,19 @@ include = ["src/**", "tests/**", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 [[bin]]
 name = "rpn"
 path = "src/main.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "cli"
+required-features = ["cli"]
 
 [dependencies]
 dashu-float = "0.6.3"
 dashu-int = "0.6.3"
 dashu-ratio = "0.6.2"
+rustyline = { version = "19.0.0", optional = true, default-features = false, features = ["with-file-history"] }
+
+[features]
+default = ["cli"]
+# The `rpn` binary and its line editor; turn off for library-only use.
+cli = ["dep:rustyline"]

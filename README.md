@@ -28,6 +28,13 @@ rpn EXPRESSION...   evaluate the arguments as one line, print the stack
 
 Quote words the shell would expand, such as `*`: `rpn '2 3 *'`.
 
+The interactive mode has line editing: Left and Right move the cursor, Up and
+Down step through earlier lines, Ctrl-R searches them, Ctrl-C discards the line
+being typed and Ctrl-D leaves. History is kept between sessions in
+`$XDG_STATE_HOME/rpn/history` (default `~/.local/state/rpn/history`, up to
+1,000 lines); set `RPN_HISTORY` to use another file, or to an empty value to
+keep none. Lines starting with a space are not recorded.
+
 Numbers and words are separated by spaces. Words come after the numbers
 they act on: `5 3 +` is 8, `5 3 + 2 *` is 16. A line runs as a whole: if any
 word on it fails, the error is shown and the stack, the variables and the
@@ -129,7 +136,9 @@ again. Names start with a letter or `_` and continue with letters, digits or
 ## Library
 
 The calculator is also a library: `rpn_rs::Calculator::eval_line` evaluates
-a line without any I/O. See the [API documentation](https://docs.rs/rpn-rs).
+a line without any I/O. To use it without the command-line front end and its
+line-editor dependency, turn off the default `cli` feature:
+`rpn-rs = { version = "0.1", default-features = false }`. See the [API documentation](https://docs.rs/rpn-rs).
 
 ## Building
 

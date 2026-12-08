@@ -8,7 +8,9 @@ default:
 gate:
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
+    cargo clippy --all-targets --no-default-features -- -D warnings
     cargo test
+    cargo test --no-default-features
     RUSTDOCFLAGS=-Dwarnings cargo doc --no-deps
     cargo audit
     cargo publish --dry-run

@@ -6,6 +6,16 @@ All notable changes to this crate are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Line editing in the interactive mode (rustyline): cursor movement, Up/Down
+  through earlier lines, Ctrl-R search, Ctrl-C discards the current line.
+- History kept between sessions in `$XDG_STATE_HOME/rpn/history` (default
+  `~/.local/state/rpn/history`), 1,000 lines, duplicates and lines starting
+  with a space skipped; `RPN_HISTORY` sets another file, empty disables it.
+- Default feature `cli` for the binary and its line editor; library users can
+  turn it off with `default-features = false`.
+
 ## [0.1.0] - 2026-12-08
 
 First release on crates.io, as `rpn-rs`; the installed command is `rpn`.

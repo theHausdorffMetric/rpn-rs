@@ -2,7 +2,10 @@
 //! [`rpn_rs::Calculator`].
 
 use rpn_rs::{Calculator, Number, Outcome};
-use std::io::{self, BufRead, IsTerminal, Write};
+use rustyline::error::ReadlineError;
+use rustyline::{Config, DefaultEditor};
+use std::io::{self, BufRead, IsTerminal};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -11,6 +14,11 @@ Usage: rpn                 interactive calculator
        ... | rpn           evaluate each input line, print the final stack
 
 Quote words the shell would expand: rpn '2 3 *'
+
+Interactive mode has line editing; Up and Down step through earlier lines,
+Ctrl-R searches them. History is kept in $XDG_STATE_HOME/rpn/history
+(default ~/.local/state/rpn/history); set RPN_HISTORY to another file, or to
+nothing to keep no history.
 
 Options:
   -h, --help     print this help and the list of words
@@ -79,20 +87,41 @@ fn batch() -> io::Result<ExitCode> {
     Ok(status)
 }
 
+/// Interactive mode: line editing and history from rustyline.
 fn repl() -> io::Result<ExitCode> {
+    let config = Config::builder()
+        .max_history_size(HISTORY_SIZE)
+        .map_err(io::Error::other)?
+        .history_ignore_dups(true)
+        .map_err(io::Error::other)?
+        .history_ignore_space(true)
+        .build();
+    let mut editor = DefaultEditor::with_config(config).map_err(io::Error::other)?;
+    let history = history_path();
+    if let Some(path) = history.as_deref().filter(|p| p.exists())
+        && let Err(e) = editor.load_history(path)
+    {
+        eprintln!("rpn: cannot read history {}: {e}", path.display());
+    }
+
     let mut calc = Calculator::new();
-    let stdin = io::stdin();
     println!(
         "rpn {}: type help for the list of words, exit or Ctrl-D to leave",
         env!("CARGO_PKG_VERSION")
     );
     loop {
-        print!("> ");
-        io::stdout().flush()?;
-        let mut line = String::new();
-        if stdin.read_line(&mut line)? == 0 {
-            println!();
-            return Ok(ExitCode::SUCCESS);
+        let line = match editor.readline("> ") {
+            Ok(line) => line,
+            // Ctrl-C discards the line being typed.
+            Err(ReadlineError::Interrupted) => continue,
+            Err(ReadlineError::Eof) => return Ok(ExitCode::SUCCESS),
+            Err(e) => return Err(io::Error::other(e)),
+        };
+        if !line.trim().is_empty()
+            && editor.add_history_entry(line.as_str()).unwrap_or(false)
+            && let Some(path) = &history
+        {
+            save_history(&mut editor, path);
         }
         match calc.eval_line(&line) {
             Ok(outcome) => {
@@ -104,6 +133,35 @@ fn repl() -> io::Result<ExitCode> {
             Err(e) => eprintln!("Error: {e}"),
         }
         print_levels(calc.stack());
+    }
+}
+
+/// Entries kept in the history file.
+const HISTORY_SIZE: usize = 1000;
+
+/// `$RPN_HISTORY` if set (empty: no history file), else
+/// `$XDG_STATE_HOME/rpn/history`, else `~/.local/state/rpn/history`.
+fn history_path() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("RPN_HISTORY") {
+        return (!path.is_empty()).then(|| PathBuf::from(path));
+    }
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|h| h.join(".local/state")))?;
+    Some(state.join("rpn/history"))
+}
+
+/// Appends the new entry to the history file, so a killed session loses
+/// nothing and parallel sessions do not overwrite each other.
+fn save_history(editor: &mut DefaultEditor, path: &Path) {
+    let result = match path.parent() {
+        Some(dir) => std::fs::create_dir_all(dir).map_err(ReadlineError::from),
+        None => Ok(()),
+    }
+    .and_then(|()| editor.append_history(path));
+    if let Err(e) = result {
+        eprintln!("rpn: cannot write history {}: {e}", path.display());
     }
 }
 
