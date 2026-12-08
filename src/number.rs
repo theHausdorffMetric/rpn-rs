@@ -153,6 +153,7 @@ impl Number {
     }
 
     /// Whether the value is exact (a rational) rather than approximate.
+    #[must_use]
     pub fn is_exact(&self) -> bool {
         matches!(self.0, Repr::Exact(_))
     }

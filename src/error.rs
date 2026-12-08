@@ -39,18 +39,25 @@ pub enum Error {
     InvalidNumber(String),
     /// A word needs more items than the stack holds.
     StackUnderflow {
+        /// The word that failed.
         word: &'static str,
+        /// Items the word needs.
         required: usize,
+        /// Items the stack held.
         found: usize,
     },
     /// A word's argument has the wrong kind of value, e.g. `2.5 roll`.
     InvalidArgument {
+        /// The word that failed.
         word: &'static str,
+        /// What the argument should have been.
         reason: &'static str,
     },
     /// An arithmetic operation failed.
     Math {
+        /// The word that failed.
         word: &'static str,
+        /// What went wrong.
         error: MathError,
     },
     /// `undo` with no earlier line left to return to.

@@ -71,11 +71,13 @@ struct Line<'c> {
 
 impl Calculator {
     /// A calculator with an empty stack.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The stack, bottom first; the last item is the top.
+    #[must_use]
     pub fn stack(&self) -> &[Number] {
         &self.state.stack
     }
@@ -86,6 +88,7 @@ impl Calculator {
     }
 
     /// Significant digits shown for approximate results.
+    #[must_use]
     pub fn precision(&self) -> usize {
         self.state.precision
     }
@@ -94,6 +97,13 @@ impl Calculator {
     ///
     /// The line is transactional: if any token fails, the error is returned
     /// and the calculator is left exactly as it was.
+    ///
+    /// # Errors
+    ///
+    /// Any [`Error`]: an unknown word or variable, a malformed number or
+    /// variable name, too few items on the stack, an invalid argument such
+    /// as `2.5 roll`, a failed operation such as `1 0 /`, or `undo` with
+    /// nothing to undo.
     pub fn eval_line(&mut self, line: &str) -> Result<Outcome> {
         let mut run = Line {
             history: &self.history,

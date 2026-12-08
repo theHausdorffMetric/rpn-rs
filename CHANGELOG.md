@@ -6,7 +6,7 @@ All notable changes to this crate are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-08
 
 First release on crates.io, as `rpn-rs`; the installed command is `rpn`.
 The repository moved from sourcehut (`~danprobst/rpn`) to GitHub with its

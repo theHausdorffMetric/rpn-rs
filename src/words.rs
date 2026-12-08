@@ -369,6 +369,7 @@ fn sum(s: &mut State, word: &'static str) -> Result<()> {
 }
 
 /// The help text, generated from the table.
+#[must_use]
 pub fn help_text() -> String {
     let mut out = String::new();
     let label = |w: &Word| {

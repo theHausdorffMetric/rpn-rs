@@ -1,3 +1,6 @@
+//! The `rpn` command: interactive, one-shot and piped front ends for
+//! [`rpn_rs::Calculator`].
+
 use rpn_rs::{Calculator, Number, Outcome};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;

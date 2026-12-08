@@ -34,6 +34,8 @@
 //!
 //! [`help_text`] lists every word.
 
+#![warn(missing_docs)]
+
 mod calculator;
 mod error;
 mod number;
