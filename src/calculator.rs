@@ -1,7 +1,7 @@
 //! The interpreter: evaluates lines against the calculator state.
 
 use crate::error::{Error, Result};
-use crate::number::Number;
+use crate::number::{DEFAULT_PRECISION, Number};
 use crate::token::{self, Token};
 use crate::words::{self, Action, Control};
 
@@ -10,9 +10,20 @@ const UNDO_LIMIT: usize = 100;
 
 /// Everything a line can change. A line runs on a copy and is committed only
 /// if every token succeeds.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct State {
     pub stack: Vec<Number>,
+    /// Significant digits of approximate results.
+    pub precision: usize,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            stack: Vec::new(),
+            precision: DEFAULT_PRECISION,
+        }
+    }
 }
 
 impl State {
@@ -52,6 +63,11 @@ impl Calculator {
     /// The stack, bottom first; the last item is the top.
     pub fn stack(&self) -> &[Number] {
         &self.state.stack
+    }
+
+    /// Significant digits shown for approximate results.
+    pub fn precision(&self) -> usize {
+        self.state.precision
     }
 
     /// Evaluates one line of whitespace-separated numbers and words.

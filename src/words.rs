@@ -5,7 +5,7 @@
 
 use crate::calculator::State;
 use crate::error::{Error, MathError, Result};
-use crate::number::Number;
+use crate::number::{MAX_PRECISION, Number};
 
 type MathResult = std::result::Result<Number, MathError>;
 
@@ -33,14 +33,16 @@ pub(crate) enum Group {
     Arithmetic,
     Functions,
     Stack,
+    Numbers,
     Session,
 }
 
 impl Group {
-    const ALL: [Group; 4] = [
+    const ALL: [Group; 5] = [
         Group::Arithmetic,
         Group::Functions,
         Group::Stack,
+        Group::Numbers,
         Group::Session,
     ];
 
@@ -49,6 +51,7 @@ impl Group {
             Group::Arithmetic => "Arithmetic",
             Group::Functions => "Functions",
             Group::Stack => "Stack",
+            Group::Numbers => "Numbers",
             Group::Session => "Session",
         }
     }
@@ -87,7 +90,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 2,
         effect: "a b -- a+b",
         help: "add",
-        action: Action::Binary(|_, a, b| a.add(b)),
+        action: Action::Binary(|s, a, b| a.add(b, s.precision)),
     },
     Word {
         name: "-",
@@ -96,7 +99,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 2,
         effect: "a b -- a-b",
         help: "subtract",
-        action: Action::Binary(|_, a, b| a.sub(b)),
+        action: Action::Binary(|s, a, b| a.sub(b, s.precision)),
     },
     Word {
         name: "*",
@@ -105,7 +108,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 2,
         effect: "a b -- a*b",
         help: "multiply",
-        action: Action::Binary(|_, a, b| a.mul(b)),
+        action: Action::Binary(|s, a, b| a.mul(b, s.precision)),
     },
     Word {
         name: "/",
@@ -114,7 +117,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 2,
         effect: "a b -- a/b",
         help: "divide",
-        action: Action::Binary(|_, a, b| a.div(b)),
+        action: Action::Binary(|s, a, b| a.div(b, s.precision)),
     },
     Word {
         name: "pow",
@@ -123,7 +126,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 2,
         effect: "a b -- a^b",
         help: "power",
-        action: Action::Binary(|_, a, b| a.pow(b)),
+        action: Action::Binary(|s, a, b| a.pow(b, s.precision)),
     },
     Word {
         name: "sum",
@@ -142,7 +145,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 1,
         effect: "x -- sqrt(x)",
         help: "square root",
-        action: Action::Unary(|_, x| x.sqrt()),
+        action: Action::Unary(|s, x| x.sqrt(s.precision)),
     },
     Word {
         name: "exp",
@@ -151,7 +154,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 1,
         effect: "x -- e^x",
         help: "exponential",
-        action: Action::Unary(|_, x| x.exp()),
+        action: Action::Unary(|s, x| x.exp(s.precision)),
     },
     Word {
         name: "ln",
@@ -160,7 +163,7 @@ pub(crate) static WORDS: &[Word] = &[
         arity: 1,
         effect: "x -- ln(x)",
         help: "natural logarithm",
-        action: Action::Unary(|_, x| x.ln()),
+        action: Action::Unary(|s, x| x.ln(s.precision)),
     },
     // Stack
     Word {
@@ -259,6 +262,35 @@ pub(crate) static WORDS: &[Word] = &[
             Ok(())
         }),
     },
+    // Numbers
+    Word {
+        name: "approx",
+        aliases: &[],
+        group: Group::Numbers,
+        arity: 1,
+        effect: "x -- x~",
+        help: "make the top item approximate",
+        action: Action::Unary(|s, x| Ok(x.approx(s.precision))),
+    },
+    Word {
+        name: "prec",
+        aliases: &[],
+        group: Group::Numbers,
+        arity: 1,
+        effect: "n --",
+        help: "set the digits of approximate results (default 50, max 1000)",
+        action: Action::Stack(|s, word| {
+            let n = s.pop(word)?;
+            s.precision =
+                n.to_count()
+                    .filter(|&n| n <= MAX_PRECISION)
+                    .ok_or(Error::InvalidArgument {
+                        word,
+                        reason: "precision must be an integer from 1 to 1000",
+                    })?;
+            Ok(())
+        }),
+    },
     // Session
     Word {
         name: "undo",
@@ -313,13 +345,14 @@ fn roll_items<'s>(s: &'s mut State, word: &'static str) -> Result<&'s mut [Numbe
 }
 
 fn sum(s: &mut State, word: &'static str) -> Result<()> {
+    let precision = s.precision;
     let mut items = std::mem::take(&mut s.stack).into_iter();
     let first = items.next().ok_or(Error::StackUnderflow {
         word,
         required: 1,
         found: 0,
     })?;
-    let total = items.try_fold(first, |acc, x| acc.add(&x));
+    let total = items.try_fold(first, |acc, x| acc.add(&x, precision));
     s.stack
         .push(total.map_err(|error| Error::Math { word, error })?);
     Ok(())
@@ -352,7 +385,10 @@ pub fn help_text() -> String {
     }
     out.push_str(
         "\nNumbers and words are separated by spaces; a line runs as a whole or,\n\
-         on any error, not at all. Example: 5 3 + 2 *  gives 16.\n",
+         on any error, not at all. Example: 5 3 + 2 *  gives 16.\n\
+         \nNumbers are exact fractions as long as possible (1 3 / gives 1/3, 0.1 0.2 +\n\
+         gives 0.3). sqrt, exp, ln and fractional powers give approximate values with\n\
+         the precision set by prec; an approximate operand makes the result approximate.\n",
     );
     out
 }

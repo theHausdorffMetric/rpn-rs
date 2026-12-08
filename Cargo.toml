@@ -10,3 +10,6 @@ repository = "https://git.sr.ht/~danprobst/rpn"
 readme = "README.md"
 
 [dependencies]
+dashu-float = "0.6.3"
+dashu-int = "0.6.3"
+dashu-ratio = "0.6.2"

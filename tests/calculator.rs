@@ -219,3 +219,90 @@ fn empty_and_blank_lines() {
     assert!(eval("").is_empty());
     assert!(eval("  \t ").is_empty());
 }
+
+#[test]
+fn exact_arithmetic() {
+    assert_eq!(eval("0.1 0.2 +"), ["0.3"]);
+    assert_eq!(eval("1 3 /"), ["1/3"]);
+    assert_eq!(eval("1 3 / 3 *"), ["1"]);
+    assert_eq!(eval("1 3 / 1 6 / +"), ["0.5"]);
+    assert_eq!(eval("2 -2 pow"), ["0.25"]);
+    assert_eq!(eval("2 100 pow"), ["1267650600228229401496703205376"]);
+    assert_eq!(eval("4 9 / sqrt"), ["2/3"]);
+    let mut calc = Calculator::new();
+    calc.eval_line("1 3 /").unwrap();
+    assert!(calc.stack()[0].is_exact());
+}
+
+#[test]
+fn constants_to_fifty_digits() {
+    assert_eq!(
+        eval("2 sqrt"),
+        ["1.4142135623730950488016887242096980785696718753769"]
+    );
+    // e = 2.71828182845904523536028747135266249775724709369995...
+    assert_eq!(
+        eval("1 exp"),
+        ["2.7182818284590452353602874713526624977572470937"]
+    );
+    assert_eq!(
+        eval("2 ln"),
+        ["0.69314718055994530941723212145817656807550013436026"]
+    );
+}
+
+#[test]
+fn approximate_values_are_contagious() {
+    let mut calc = Calculator::new();
+    calc.eval_line("1 3 / approx 3 *").unwrap();
+    assert!(!calc.stack()[0].is_exact());
+    assert_eq!(shown(&calc), ["1"]);
+    assert_eq!(eval("10 3 / approx 3 *"), ["10"]);
+    assert_eq!(eval("2 sqrt dup * 2 -"), ["0"]);
+}
+
+#[test]
+fn precision() {
+    let mut calc = Calculator::new();
+    assert_eq!(calc.precision(), 50);
+    calc.eval_line("10 prec 2 sqrt").unwrap();
+    assert_eq!(calc.precision(), 10);
+    assert_eq!(shown(&calc), ["1.414213562"]);
+    for bad in ["0 prec", "1001 prec", "2.5 prec", "-3 prec"] {
+        assert!(
+            matches!(
+                Calculator::new().eval_line(bad),
+                Err(Error::InvalidArgument { word: "prec", .. })
+            ),
+            "{bad}"
+        );
+    }
+    calc.eval_line("undo").unwrap();
+    assert_eq!(calc.precision(), 50);
+}
+
+#[test]
+fn errors_instead_of_non_finite_values() {
+    let mut calc = Calculator::new();
+    calc.eval_line("5").unwrap();
+    for line in [
+        "1 0 /",
+        "-1 sqrt",
+        "0 ln",
+        "0 -1 pow",
+        "1e30 exp",
+        "-8 0.5 pow",
+    ] {
+        assert!(calc.eval_line(line).is_err(), "{line}");
+        assert_eq!(shown(&calc), ["5"], "{line}");
+    }
+}
+
+#[test]
+fn huge_values() {
+    assert_eq!(eval("1e400"), ["1e400"]);
+    assert_eq!(eval("1e-400 1e-400 +"), ["2e-400"]);
+    let r = eval("9 9 9 pow pow");
+    assert!(r[0].starts_with("4.28124773175747048036987115930563521339055482241"));
+    assert!(r[0].ends_with("e369693099"));
+}
