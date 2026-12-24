@@ -144,7 +144,7 @@ line-editor dependency, turn off the default `cli` feature:
 
 ```bash
 cargo build --release
-just gate   # fmt, clippy, tests, docs, cargo audit, publish dry run
+just check  # fmt, clippy, tests, docs, cargo audit, package
 ```
 
 ## License
